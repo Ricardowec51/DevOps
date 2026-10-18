@@ -116,7 +116,7 @@ data:
     - Infraestructura:
         - Proxmox:
             href: "{{HOMEPAGE_VAR_PROXMOX_URL}}"
-            description: Hipervisor (6 nodos)
+            description: Hipervisor (3 nodos — DELL, msa, msn2)
             icon: proxmox.png
             widget:
               type: proxmox
@@ -135,12 +135,12 @@ data:
               enablePools: true
         - Rancher:
             href: https://192.168.1.29
-            description: Gestión K3s
+            description: Gestión K3s — ⚠️ IP .29 en conflicto (Sense), pendiente mover
             icon: rancher.png
-        - Longhorn:
-            href: https://192.168.1.29/dashboard/c/local/longhorn
-            description: Storage distribuido
-            icon: longhorn.png
+        - Forgejo:
+            href: http://192.168.1.100:30142
+            description: Respaldo local de GitHub (mirrors)
+            icon: forgejo.png
 
     - Monitoring:
         - Grafana:
@@ -160,7 +160,7 @@ data:
               type: prometheus
               url: "{{HOMEPAGE_VAR_PROMETHEUS_URL}}"
         - Uptime Kuma:
-            href: http://192.168.1.30:3001
+            href: http://192.168.1.33:3001
             description: Monitor de servicios
             icon: uptime-kuma.png
 
@@ -186,11 +186,11 @@ data:
             description: Automatización de flujos
             icon: n8n.png
         - Home Assistant:
-            href: http://192.168.1.154:8123
+            href: http://192.168.1.192
             description: Automatización del hogar
             icon: home-assistant.png
         - Nginx Proxy Manager:
-            href: http://192.168.1.155:81
+            href: http://192.168.1.5:81
             description: Proxy y SSL
             icon: nginx-proxy-manager.png
 
