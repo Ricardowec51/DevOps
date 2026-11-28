@@ -39,6 +39,16 @@ log = logging.getLogger(__name__)
 NON_LATIN_RE = re.compile(r"[一-鿿぀-ヿ가-힯Ѐ-ӿ؀-ۿ]")
 
 
+MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+            "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+def fecha_es(d=None):
+    """Fecha en español sin depender del locale del sistema (el cron corre en inglés)."""
+    d = d or datetime.now()
+    return f"{d.day} de {MESES_ES[d.month - 1]} de {d.year}"
+
+
 def load_config():
     with open(CONFIG) as f:
         return yaml.safe_load(f)
@@ -121,7 +131,7 @@ def generate_with_codex(articles, cfg, edition_num):
         for i, a in enumerate(articles[:40])
     ])
 
-    today = datetime.now().strftime("%d de %B de %Y")
+    today = fecha_es()
 
     prompt = f"""Eres el editor de "PULSO a la IA", publicación semanal de EMPRENDEDORES.LTD para ejecutivos de todos los sectores de la economía en Ecuador y Latinoamérica.
 
@@ -133,6 +143,9 @@ ARTÍCULOS DISPONIBLES:
 Tu tarea: Selecciona los artículos MÁS RELEVANTES para ejecutivos latinoamericanos y redacta el borrador completo de PULSO a la IA en español.
 
 ESTRUCTURA OBLIGATORIA (respeta exactamente estos marcadores):
+
+===TEMA_SEMANA===
+[Una sola línea de 4 a 8 palabras que nombre el tema central de esta edición, como un titular de portada. Sin comillas, sin punto final, sin hashtags.]
 
 ===RESUMEN_EJECUTIVO===
 [Exactamente 2 párrafos bien estructurados (un total de 130-155 palabras para todo el resumen ejecutivo). Debe contener la tesis editorial de la semana y el impacto en todos los sectores de la economía en LATAM, redactado con estilo formal de nivel ejecutivo. Aporta profundidad para llenar la página de forma equilibrada.]
@@ -274,6 +287,9 @@ def parse_draft(draft_text):
             result[key] = clean(m.group(1)) if m else ""
         return result
 
+    tema_raw = clean(extract_block(draft_text, "===TEMA_SEMANA===", "===RESUMEN_EJECUTIVO==="))
+    data["tema_semana"] = tema_raw.splitlines()[0].strip().strip('"“”').rstrip(".") if tema_raw else ""
+
     resumen_raw = extract_block(draft_text, "===RESUMEN_EJECUTIVO===", "===NOTICIAS_DESTACADAS===")
     data["resumen_ejecutivo"] = clean(resumen_raw)
 
@@ -342,7 +358,7 @@ def parse_draft(draft_text):
 def generate_draft_docx(data, edition_num, output_path):
     """Genera .docx borrador simple (será formateado por el publisher)."""
     doc = Document()
-    today = datetime.now().strftime("%d de %B de %Y")
+    today = fecha_es()
 
     # Título
     t = doc.add_heading(f"PULSO a la IA — Edición {edition_num}", 0)
@@ -425,7 +441,7 @@ def run_publisher(draft_path, edition_num, cfg):
     publisher_script = BASE_DIR / "pulso_publisher.py"
     output_path = OUTPUT_DIR / f"PULSO_a_la_IA_Edicion_{edition_num}.docx"
     json_path = str(draft_path).replace('.docx', '_data.json')
-    date_str = datetime.now().strftime("%d de %B de %Y")
+    date_str = fecha_es()
 
     if not publisher_script.exists():
         log.warning("pulso_publisher.py no encontrado — se usará el borrador sin formatear")

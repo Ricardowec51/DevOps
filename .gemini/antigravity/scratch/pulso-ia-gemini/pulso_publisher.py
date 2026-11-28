@@ -383,6 +383,24 @@ def _make_no_border_table(doc, rows=1, cols=1):
     return tbl
 
 
+def add_banner_block(doc, edition, date_str, tema=""):
+    """Portada con banner gráfico (pulso_banner.py). Si falla, cae al bloque azul clásico."""
+    import tempfile, logging
+    try:
+        from pulso_banner import make_banner
+        tmp = Path(tempfile.mkdtemp()) / f"banner_{edition}.png"
+        make_banner(edition, date_str, tema, tmp)
+        s = doc.sections[0]
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(4)
+        p.add_run().add_picture(str(tmp), width=s.page_width - s.left_margin - s.right_margin)
+    except Exception as e:
+        logging.warning(f"Banner gráfico no disponible ({e}); se usa el bloque azul clásico")
+        add_title_block(doc, edition, date_str)
+
+
 def add_title_block(doc, edition, date_str):
     """Portada: cuadro con fondo azul oscuro, texto en blanco."""
     tbl = _make_no_border_table(doc)
@@ -541,7 +559,7 @@ def setup_header_footer(doc):
 # ── Generación del documento ───────────────────────────────────────────────────
 
 def generate(edition, date_str, resumen_ejecutivo, noticias, modelos, tendencias,
-             veredicto, hashtags_fijos, hashtags_dinamicos, output_path):
+             veredicto, hashtags_fijos, hashtags_dinamicos, output_path, tema=""):
     doc = Document()
     set_margins(doc)
     setup_header_footer(doc)
@@ -564,7 +582,7 @@ def generate(edition, date_str, resumen_ejecutivo, noticias, modelos, tendencias
                     el.set(qn('w:val'), '24')  # 24 half-points = 12pt
 
     # ── PORTADA ───────────────────────────────────────────────────────────────
-    add_title_block(doc, edition, date_str)
+    add_banner_block(doc, edition, date_str, tema)
 
     # Índice de contenidos
     add_section_header(doc, "En esta edición", space_before=8, space_after=2)
@@ -958,4 +976,7 @@ if __name__ == "__main__":
         hashtags_fijos   = _data.get("hashtags_fijos", []),
         hashtags_dinamicos = _data.get("hashtags_dinamicos", []),
         output_path      = sys.argv[2],
+        # Tema de la semana; ediciones viejas sin el campo usan el título de la 1ª noticia
+        tema             = _data.get("tema_semana") or
+                           (_data.get("noticias") or [{}])[0].get("titulo", ""),
     )
