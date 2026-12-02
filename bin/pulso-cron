@@ -1,0 +1,39 @@
+#!/bin/bash
+# Lanzador de PULSO a la IA para cron (lunes 8:00 y 9:00 --notify).
+# PULSO vive en /Volumes/Externo/pulso-ia. Si el disco Externo no está montado, este lanzador
+# (que está en el disco interno) avisa por correo UNA vez por día y sale con error.
+# La cuenta de correo se lee al momento del Secret de K3s backups/truenas-smtp: no se guarda en disco.
+# Creado 2026-12-02. Solo avisa problemas (nunca "todo OK").
+
+DIR="/Volumes/Externo/pulso-ia"
+MARCA="$HOME/Library/Logs/pulso-externo-alerta-$(date +%F)"
+LOG="$HOME/Library/Logs/pulso-cron-lanzador.log"
+
+if [ -f "$DIR/pulso_cron.sh" ]; then
+    cd "$DIR" && exec bash pulso_cron.sh "$@" >> "$DIR/logs/cron.log" 2>&1
+fi
+
+echo "[$(date '+%F %T')] /Volumes/Externo no está montado: PULSO no corre ($*)" >> "$LOG"
+[ -e "$MARCA" ] && exit 1   # ya se avisó hoy
+
+K="/opt/homebrew/bin/kubectl --context k3s-produccion -n backups get secret truenas-smtp -o"
+dato() { $K "jsonpath={.data.$1}" 2>>"$LOG" | /usr/bin/base64 -d; }
+export SMTP_SERVER="$(dato server)" SMTP_USER="$(dato user)" SMTP_PASS="$(dato password)" SMTP_TO="$(dato to)"
+
+/usr/bin/python3 - <<'EOF' >> "$LOG" 2>&1 && touch "$MARCA"
+import os, smtplib, socket
+from email.message import EmailMessage
+host, port = os.environ["SMTP_SERVER"].split(":")
+m = EmailMessage()
+m["Subject"] = "⚠️ PULSO a la IA no pudo correr: el disco Externo no está montado"
+m["From"], m["To"] = os.environ["SMTP_USER"], os.environ["SMTP_TO"]
+m.set_content(
+    "El cron de PULSO a la IA se ejecutó en %s, pero /Volumes/Externo no está montado.\n"
+    "La edición de hoy NO se generó.\n\n"
+    "Qué hacer: conectar o montar el disco Externo en la Mac mini (.201) y pedirle a Claude que corra la edición.\n"
+    % socket.gethostname())
+with smtplib.SMTP(host, int(port), timeout=30) as s:
+    s.starttls(); s.login(os.environ["SMTP_USER"], os.environ["SMTP_PASS"].replace(" ", "")); s.send_message(m)
+print("alerta enviada")
+EOF
+exit 1
